@@ -5,11 +5,11 @@
 This project compares several simplified strategies for deploying and recovering
 electrical energy across one lap of a synthetic race track. It models a battery
 state of charge (SOC), power and efficiency limits, and a transparent lap-time
-model — then reports the whole comparison directly inside this README, with no
-images, dashboards or external files to open.
+model — then presents the whole comparison directly inside this README as tables,
+Unicode charts and an animated race, with nothing extra to open.
 
-> Version 0.2 — README-only presentation. Run `python src/main.py` to regenerate
-> the results section below.
+> Version 0.2 — self-contained README presentation. Run `python src/main.py` to
+> regenerate the results section and the race animation below.
 
 ## Motivation
 
@@ -56,6 +56,19 @@ and the battery SOC is never allowed to leave the range `0 … 4.0 MJ`.
 
 The four active strategies all draw from the same energy budget (starting SOC plus
 what can be recovered under braking). What differs is *where* they spend it.
+
+## Race Animation
+
+Every run also renders a short animation of the strategies lapping the track as
+moving points — regenerated automatically by `python src/main.py`.
+
+![Strategy race animation](results/strategy_race.gif)
+
+Each dot is one strategy, offset into its own lane. A dot **glows gold while
+deploying** and **blue while recovering** under braking; the running order and
+gaps update live. Watch how **Equal Deploy** leads early — it fires on the
+start-finish straight — while the **Simple Optimizer** holds its energy back for
+the high-value zones and takes the lead by the flag.
 
 ## Results
 
@@ -155,9 +168,10 @@ pip install -r requirements.txt
 python src/main.py
 ```
 
-This loads the track, runs every strategy, prints a summary table to the terminal
-and rewrites the **Results** section above between the report markers. No images,
-HTML files, dashboards or downloads are produced.
+This loads the track, runs every strategy, prints a summary table to the terminal,
+rewrites the **Results** section above between the report markers, and renders the
+race animation to `results/strategy_race.gif` (embedded above). No HTML files,
+dashboards or downloads are produced.
 
 ## Project Structure
 
@@ -167,6 +181,8 @@ Hybrid-Energy-Deployment-Strategy/
 ├── requirements.txt
 ├── data/
 │   └── track_segments.csv     # synthetic track (a default is used if missing)
+├── results/
+│   └── strategy_race.gif      # race animation, regenerated on every run
 └── src/
     ├── main.py                # entry point: run everything, update the README
     ├── config.py              # all constants and tuning parameters
@@ -174,7 +190,10 @@ Hybrid-Energy-Deployment-Strategy/
     ├── strategies.py          # the five deployment strategies
     ├── simulation.py          # single-lap physics
     ├── metrics.py             # per-strategy summary metrics
-    └── readme_report.py       # render the Markdown results section
+    ├── readme_report.py       # render the Markdown results section
+    ├── track_geometry.py      # trace the 2-D track shape for the animation
+    ├── trajectory.py          # position-over-time sampling per strategy
+    └── animation.py           # render the race animation GIF
 ```
 
 ## Next Development Steps

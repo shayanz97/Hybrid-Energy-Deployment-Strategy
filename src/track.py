@@ -46,6 +46,10 @@ def default_track() -> pd.DataFrame:
                 TYPE_CORNER, TYPE_STRAIGHT,
             ],
             "base_speed_kmh": [300, 120, 95, 305, 150, 310, 110, 80, 240, 175, 270],
+            # Heading change per segment (degrees); used only to draw the 2-D
+            # track. Straights run dead ahead; the turns sum to 360 so the lap
+            # closes into a loop.
+            "turn_deg": [0, 40, 70, 0, 50, 0, 25, 135, 10, 30, 0],
         }
     )
 
@@ -95,6 +99,11 @@ def _validate_and_enrich(track: pd.DataFrame) -> pd.DataFrame:
     # Optional column; default to 0.0 when the CSV does not provide it.
     if "deploy_priority" not in track.columns:
         track["deploy_priority"] = 0.0
+
+    # Optional geometry column; if absent, fall back to a per-type default so
+    # any valid track can still be drawn as a closed 2-D loop.
+    if "turn_deg" not in track.columns:
+        track["turn_deg"] = track["type"].map(config.DEFAULT_TURN_DEG).fillna(0.0)
 
     # Derived columns used throughout the simulation.
     track["base_speed_ms"] = track["base_speed_kmh"] / 3.6

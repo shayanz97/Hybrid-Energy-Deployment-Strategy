@@ -15,6 +15,8 @@ _SRC_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(_SRC_DIR)
 DATA_PATH = os.path.join(PROJECT_ROOT, "data", "track_segments.csv")
 README_PATH = os.path.join(PROJECT_ROOT, "README.md")
+RESULTS_DIR = os.path.join(PROJECT_ROOT, "results")
+ANIMATION_PATH = os.path.join(RESULTS_DIR, "strategy_race.gif")
 
 # --------------------------------------------------------------------------
 # Battery / state of charge (SOC), all energies in mega-joule (MJ)
@@ -82,3 +84,19 @@ SOC_TOLERANCE_MJ = 1e-6
 # --------------------------------------------------------------------------
 REPORT_START_MARKER = "<!-- SIMULATION_REPORT_START -->"
 REPORT_END_MARKER = "<!-- SIMULATION_REPORT_END -->"
+
+# --------------------------------------------------------------------------
+# Race animation (GIF). Each run redraws the strategies as points lapping a
+# 2-D schematic of the track. These control size and playback only; they do
+# not affect the physics.
+# --------------------------------------------------------------------------
+ANIMATION_TARGET_FRAMES = 170       # approximate number of frames in the GIF
+ANIMATION_FPS = 24                  # playback frames per second
+ANIMATION_FIGSIZE = (7.4, 5.2)      # inches
+ANIMATION_DPI = 92                  # keeps the GIF a sensible size
+CENTERLINE_STEP_M = 6.0             # resolution when tracing the 2-D track
+LANE_WIDTH_FRACTION = 0.018         # lane spacing as a fraction of track size
+
+# Default heading change (degrees) applied when a track has no ``turn_deg``
+# column, so any track still produces a closed 2-D shape.
+DEFAULT_TURN_DEG = {"straight": 0.0, "corner": 60.0, "brake": 30.0}
