@@ -44,6 +44,14 @@ STRATEGY_COLOR = {
     "Longest Straight": "#2ca02c",
     "Simple Optimizer": "#d62728",
 }
+# Short labels so a full stats row fits the info panel.
+DISPLAY_NAME = {
+    "No Hybrid": "No Hybrid",
+    "Equal Deploy": "Equal",
+    "Slow Corner Exit": "Slow Exit",
+    "Longest Straight": "Longest",
+    "Simple Optimizer": "Optimizer",
+}
 
 # Track zone colours.
 COLOR_BASE = "#3a3f45"       # corners / asphalt
@@ -51,6 +59,14 @@ COLOR_DEPLOY = "#57b968"     # straights: deployment allowed
 COLOR_BRAKE = "#e2564d"      # braking zones: energy recovered
 COLOR_HALO_DEPLOY = "#ffd23f"
 COLOR_HALO_HARVEST = "#38bdf8"
+
+# SOC state colours in the info list.
+COLOR_SOC_NORMAL = "#333333"
+COLOR_SOC_CHARGING = "#1e90ff"   # harvesting -> blue
+COLOR_SOC_EMPTY = "#d62728"      # battery empty -> red
+
+# Info-panel column x-positions (axes fraction of the left panel).
+COLUMN_X = {"name": 0.0, "time": 0.40, "soc": 0.54, "leader": 0.68, "interval": 0.84}
 
 
 def render_animation(track, results, path: str = config.ANIMATION_PATH) -> str:
@@ -65,19 +81,25 @@ def render_animation(track, results, path: str = config.ANIMATION_PATH) -> str:
     race_times = np.linspace(0.0, max_lap, config.ANIMATION_TARGET_FRAMES)
     times = np.concatenate([race_times, np.full(12, max_lap)])
 
-    # Pre-sample every strategy's distance-over-time and segment bounds.
-    distances, bounds = {}, {}
+    # Pre-sample every strategy's distance/SOC-over-time and segment bounds.
+    # ``time_bounds`` (cumulative segment times) lets us invert distance -> time
+    # to express the running gaps in seconds.
+    distances, socs, bounds, time_bounds = {}, {}, {}, {}
     for name in STRATEGY_ORDER:
         segments = by_name[name]["segments"]
         dist, _, _, dist_bounds = trajectory.distance_over_time(segments, times)
         distances[name] = dist
+        socs[name] = trajectory.soc_over_time(segments, times)
         bounds[name] = dist_bounds
+        time_bounds[name] = np.concatenate(
+            [[0.0], np.cumsum(segments["segment_time_s"].to_numpy(dtype=float))]
+        )
     lane_width = config.LANE_WIDTH_FRACTION * centerline.scale
 
     fig, ax_info, ax_track = _setup_figure(centerline)
     _draw_track(ax_track, track, centerline)
     _draw_start_finish(ax_track, centerline)
-    panel_texts, clock_text = _build_info_panel(ax_info)
+    rows, clock_text = _build_info_panel(ax_info)
 
     halos, markers = _build_car_artists(ax_track)
 
@@ -97,9 +119,9 @@ def render_animation(track, results, path: str = config.ANIMATION_PATH) -> str:
                 by_name[name]["segments"], distance, bounds[name]
             )
             _update_halo(halos[name], x, y, deploying, harvesting)
-            snapshot.append((name, distance))
+            snapshot.append((name, distance, socs[name][frame], harvesting))
 
-        _update_order(panel_texts, snapshot, lap_times, now)
+        _update_order(rows, snapshot, lap_times, now, bounds, time_bounds)
         clock_text.set_text(f"t = {now:5.1f} s")
         return []
 
@@ -115,7 +137,7 @@ def render_animation(track, results, path: str = config.ANIMATION_PATH) -> str:
 def _setup_figure(centerline):
     fig, (ax_info, ax_track) = plt.subplots(
         1, 2, figsize=config.ANIMATION_FIGSIZE, dpi=config.ANIMATION_DPI,
-        gridspec_kw={"width_ratios": [1.0, 2.3]},
+        gridspec_kw={"width_ratios": [1.15, 2.0]},
     )
     fig.suptitle("Hybrid Strategy Race — one synthetic lap", fontsize=13, fontweight="bold")
     fig.subplots_adjust(left=0.02, right=0.98, top=0.90, bottom=0.03, wspace=0.02)
@@ -195,41 +217,88 @@ def _update_halo(halo, x, y, deploying, harvesting):
 
 
 def _build_info_panel(ax_info):
-    """Static labels + the artists that update every frame, on the left panel."""
-    clock_text = ax_info.text(0.0, 0.99, "", fontsize=11, fontweight="bold", va="top",
-                              color="#222")
-    ax_info.text(0.0, 0.90, "RUNNING ORDER", fontsize=10, fontweight="bold",
-                 va="top", color="#333")
-    panel_texts = [
-        ax_info.text(0.0, 0.84 - row * 0.062, "", fontsize=9.5, family="monospace", va="top")
-        for row in range(len(STRATEGY_ORDER))
-    ]
+    """Static labels + the per-row artists that update every frame.
 
-    ax_info.text(0.0, 0.40, "TRACK", fontsize=10, fontweight="bold", va="top", color="#333")
+    Each row is drawn as four independently-coloured columns so the strategy
+    name keeps its colour while the SOC cell can turn blue (charging) or red
+    (empty). Returns ``(rows, clock_text)`` where each row is a dict of the
+    four column ``Text`` artists.
+    """
+    clock_text = ax_info.text(0.0, 0.99, "", fontsize=11, fontweight="bold", va="top", color="#222")
+
+    header_y = 0.90
+    ax_info.text(COLUMN_X["name"], header_y, "RUNNING ORDER", fontsize=9.5,
+                 fontweight="bold", va="top", color="#333")
+    for label, key in [("t[s]", "time"), ("SOC", "soc"), ("Leader", "leader"),
+                       ("Interval", "interval")]:
+        ax_info.text(COLUMN_X[key], header_y, label, fontsize=7.5, fontweight="bold",
+                     va="top", color="#777", family="monospace")
+
+    rows = []
+    for row in range(len(STRATEGY_ORDER)):
+        y = 0.835 - row * 0.060
+        cells = {
+            "name": ax_info.text(COLUMN_X["name"], y, "", fontsize=9, family="monospace", va="top"),
+            "time": ax_info.text(COLUMN_X["time"], y, "", fontsize=9, family="monospace",
+                                 va="top", color="#333"),
+            "soc": ax_info.text(COLUMN_X["soc"], y, "", fontsize=9, family="monospace",
+                                va="top", fontweight="bold"),
+            "leader": ax_info.text(COLUMN_X["leader"], y, "", fontsize=9, family="monospace",
+                                   va="top", color="#333"),
+            "interval": ax_info.text(COLUMN_X["interval"], y, "", fontsize=9, family="monospace",
+                                     va="top", color="#333"),
+        }
+        rows.append(cells)
+
+    ax_info.text(0.0, 0.42, "TRACK", fontsize=9.5, fontweight="bold", va="top", color="#333")
     handles = [
         Line2D([0], [0], color=COLOR_DEPLOY, lw=7, label="Deploy zone (straight)"),
         Line2D([0], [0], color=COLOR_BRAKE, lw=7, label="Braking zone (harvest)"),
         Line2D([0], [0], color=COLOR_BASE, lw=7, label="Corner"),
-        Line2D([0], [0], marker="o", color="w", markerfacecolor="#d62728",
+        Line2D([0], [0], marker="o", color="w", markerfacecolor=COLOR_HALO_HARVEST,
                markeredgecolor=COLOR_HALO_DEPLOY, markeredgewidth=3, markersize=9,
-               label="Glow = deploying"),
+               label="Glow: deploy / harvest"),
     ]
-    ax_info.legend(handles=handles, loc="upper left", bbox_to_anchor=(-0.02, 0.35),
+    ax_info.legend(handles=handles, loc="upper left", bbox_to_anchor=(-0.02, 0.37),
                    fontsize=8.5, frameon=False, handlelength=1.6, borderpad=0.2)
-    return panel_texts, clock_text
+    return rows, clock_text
 
 
-def _update_order(panel_texts, snapshot, lap_times, now):
+def _time_at_distance(name, distance, bounds, time_bounds):
+    """Time (s) at which a car reached ``distance`` — inverts distance(time)."""
+    return float(np.interp(distance, bounds[name], time_bounds[name]))
+
+
+def _update_order(rows, snapshot, lap_times, now, bounds, time_bounds):
     # Rank by distance (desc), breaking ties by the faster lap so the finish
     # order settles correctly during the hold frames.
     ranking = sorted(snapshot, key=lambda item: (-item[1], lap_times[item[0]]))
-    leader_distance = ranking[0][1]
-    for row, (name, distance) in enumerate(ranking):
-        if now >= lap_times[name]:
-            detail = f"{lap_times[name]:6.2f}s"
-        elif row == 0:
-            detail = "LEADER"
+    leader_name = ranking[0][0]
+    for row, (name, distance, soc, harvesting) in enumerate(ranking):
+        cells = rows[row]
+
+        cells["name"].set_text(f"{row + 1}. {DISPLAY_NAME[name]}")
+        cells["name"].set_color(STRATEGY_COLOR[name])
+        cells["time"].set_text(f"{min(now, lap_times[name]):4.1f}")
+
+        percent = 100.0 * soc / config.BATTERY_MAX_MJ
+        cells["soc"].set_text(f"{percent:3.0f}%")
+        if harvesting:
+            cells["soc"].set_color(COLOR_SOC_CHARGING)
+        elif soc <= config.ANIMATION_SOC_EMPTY_MJ:
+            cells["soc"].set_color(COLOR_SOC_EMPTY)
         else:
-            detail = f"-{leader_distance - distance:4.0f} m"
-        panel_texts[row].set_text(f"{row + 1}. {name:<16} {detail}")
-        panel_texts[row].set_color(STRATEGY_COLOR[name])
+            cells["soc"].set_color(COLOR_SOC_NORMAL)
+
+        # Time gaps in seconds: how long ago the leader / car ahead passed this
+        # car's current track position.
+        if row == 0:
+            cells["leader"].set_text("  —")
+            cells["interval"].set_text("  —")
+        else:
+            reached = _time_at_distance(name, distance, bounds, time_bounds)
+            ahead_name = ranking[row - 1][0]
+            leader_gap = reached - _time_at_distance(leader_name, distance, bounds, time_bounds)
+            interval = reached - _time_at_distance(ahead_name, distance, bounds, time_bounds)
+            cells["leader"].set_text(f"+{max(0.0, leader_gap):.2f}")
+            cells["interval"].set_text(f"+{max(0.0, interval):.2f}")

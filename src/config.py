@@ -92,10 +92,11 @@ REPORT_END_MARKER = "<!-- SIMULATION_REPORT_END -->"
 # --------------------------------------------------------------------------
 ANIMATION_TARGET_FRAMES = 170       # approximate number of frames in the GIF
 ANIMATION_FPS = 24                  # playback frames per second
-ANIMATION_FIGSIZE = (7.4, 5.2)      # inches
+ANIMATION_FIGSIZE = (9.2, 5.0)      # inches
 ANIMATION_DPI = 92                  # keeps the GIF a sensible size
 CENTERLINE_STEP_M = 6.0             # resolution when tracing the 2-D track
 LANE_WIDTH_FRACTION = 0.018         # lane spacing as a fraction of track size
+ANIMATION_SOC_EMPTY_MJ = 0.05       # SOC below this reads as "empty" in the panel
 
 # Default heading change (degrees) applied when a track has no ``turn_deg``
 # column, so any track still produces a closed 2-D shape.
