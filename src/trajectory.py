@@ -28,6 +28,20 @@ def distance_over_time(segments: pd.DataFrame, times: np.ndarray):
     return distance, float(time_bounds[-1]), float(distance_bounds[-1]), distance_bounds
 
 
+def soc_over_time(segments: pd.DataFrame, times: np.ndarray) -> np.ndarray:
+    """Sample battery state of charge (MJ) at each time in ``times``.
+
+    Within a segment the power is constant, so SOC moves linearly between its
+    start and end value; :func:`numpy.interp` reproduces that exactly.
+    """
+    segment_times = segments["segment_time_s"].to_numpy(dtype=float)
+    time_bounds = np.concatenate([[0.0], np.cumsum(segment_times)])
+    node_soc = np.concatenate(
+        [[segments["soc_before_mj"].iloc[0]], segments["soc_after_mj"].to_numpy(dtype=float)]
+    )
+    return np.interp(times, time_bounds, node_soc)
+
+
 def segment_state_at(segments: pd.DataFrame, distance: float, distance_bounds: np.ndarray):
     """Return ``(is_deploying, is_harvesting)`` for the segment at ``distance``."""
     index = int(np.clip(np.searchsorted(distance_bounds, distance, side="right") - 1, 0, len(segments) - 1))
