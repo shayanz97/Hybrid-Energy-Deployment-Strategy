@@ -1,12 +1,12 @@
-segment,length_m,type,base_speed_kmh
-Start-Finish Straight,1000,straight,300
-Turn 1 Braking,140,brake,120
-Slow Corner 1,180,corner,95
-Back Straight,1300,straight,305
-Medium Corner,260,corner,150
-Long Straight,1500,straight,310
-Heavy Braking,150,brake,110
-Hairpin,110,corner,80
-Kink Straight,600,straight,240
-Fast Sweeper,300,corner,175
-Final Straight,900,straight,270
+segment,length_m,type,base_speed_kmh,turn_deg
+Start-Finish Straight,1000,straight,300,0
+Turn 1 Braking,140,brake,120,40
+Slow Corner 1,180,corner,95,70
+Back Straight,1300,straight,305,0
+Medium Corner,260,corner,150,50
+Long Straight,1500,straight,310,0
+Heavy Braking,150,brake,110,25
+Hairpin,110,corner,80,135
+Kink Straight,600,straight,240,10
+Fast Sweeper,300,corner,175,30
+Final Straight,900,straight,270,0

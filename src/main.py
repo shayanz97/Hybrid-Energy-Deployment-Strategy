@@ -9,6 +9,9 @@ No images, dashboards or extra output files are produced: the README is the
 single presentation surface for this version.
 """
 
+import os
+
+import config
 import metrics as metrics_module
 import readme_report
 import simulation
@@ -78,8 +81,20 @@ def print_summary(results: list) -> None:
         )
 
 
+def render_race_animation(track, results) -> None:
+    """Render the strategy race GIF, skipping gracefully if matplotlib is absent."""
+    try:
+        import animation  # imported lazily so the core has no matplotlib dependency
+    except ImportError:
+        print("matplotlib not installed; skipped the race animation.")
+        return
+
+    path = animation.render_animation(track, results)
+    print(f"Race animation written to {os.path.relpath(path, config.PROJECT_ROOT)}")
+
+
 def main() -> None:
-    """Load the track, run the demo and refresh the README."""
+    """Load the track, run the demo and refresh the README and animation."""
     track = track_module.load_track()
     results = run_all_strategies(track)
     validate_results(results)
@@ -89,6 +104,8 @@ def main() -> None:
 
     print_summary(results)
     print("\nREADME results section updated.")
+
+    render_race_animation(track, results)
 
 
 if __name__ == "__main__":
