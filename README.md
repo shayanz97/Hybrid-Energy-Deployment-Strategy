@@ -1,61 +1,192 @@
 # Hybrid Energy Deployment Strategy
 
-A lightweight conceptual simulation of hybrid energy deployment over one race lap.
+**Conceptual simulation of hybrid energy deployment strategies over a synthetic race lap.**
 
-The goal of this project is to demonstrate how a simplified energy management strategy can influence vehicle performance over different track sections. The model uses a synthetic race track with straights, corners and braking zones. A basic hybrid system model deploys electrical energy on high-priority straights and recovers energy during braking.
+This project compares several simplified strategies for deploying and recovering
+electrical energy across one lap of a synthetic race track. It models a battery
+state of charge (SOC), power and efficiency limits, and a transparent lap-time
+model — then reports the whole comparison directly inside this README, with no
+images, dashboards or external files to open.
 
-This is not intended to represent a real Formula 1 power unit or a validated vehicle model. It is a compact engineering demo focused on model structure, strategy logic and visualization.
-
-## Key Features
-
-* Synthetic race track divided into multiple segments
-* Simplified battery state-of-charge model
-* Energy deployment on selected straights
-* Energy recovery during braking
-* Comparison between no-hybrid, simple-deploy and smart-deploy strategies
-* Visualization of speed profile, hybrid power and battery energy over distance
+> Version 0.2 — README-only presentation. Run `python src/main.py` to regenerate
+> the results section below.
 
 ## Motivation
 
-Hybrid energy management is a central topic in modern motorsport. The strategic use of electrical energy can improve acceleration, overtaking potential and lap-time performance. This project provides a small but structured example of how such a strategy can be represented in a simulation-oriented workflow.
+Hybrid energy management is a central topic in modern motorsport: how and where a
+car deploys its limited store of electrical energy has a direct effect on lap
+time. The interesting part is not the raw power — it is the *strategy*, because
+the battery only holds enough energy to cover part of a lap at full deployment.
 
-## Model Assumptions
+This project makes that trade-off explicit. It implements four deployment
+strategies plus a no-hybrid baseline, runs each over the same track, and compares
+them on lap time, energy use and battery behaviour. The model is **conceptual**:
+it is designed to be readable and to illustrate strategy logic, not to reproduce
+a real Formula 1 power unit or a validated vehicle model, and it uses no real
+motorsport data.
 
-* The track is represented by predefined segments
-* Each segment has a length, base speed and type
-* Hybrid deployment is limited by maximum power and available battery energy
-* Energy recovery is only active in braking zones
-* Lap-time impact is estimated using a simplified speed correction
-* The model is conceptual and does not use real vehicle or power unit data
+## How It Works
 
-## Output
+Each strategy decides how much battery energy to *request* on every segment. The
+simulation walks the track once and enforces the physical limits — available SOC,
+maximum deployment/harvest power and battery capacity — turning deployed energy
+into a small, diminishing-returns lap-time gain.
 
-![Hybrid Energy Deployment Dashboard](results/hybrid_strategy_dashboard.png)
+```mermaid
+flowchart LR
+    A[Track Segments] --> B[Strategy Logic]
+    B --> C[Hybrid Power Request]
+    C --> D[Battery SOC Update]
+    D --> E[Lap Time Estimate]
+    E --> F[README Report]
+```
 
-The simulation generates a dashboard showing:
+Deployment only happens on straights; energy is only recovered in braking zones;
+and the battery SOC is never allowed to leave the range `0 … 4.0 MJ`.
 
-* Track segment layout over distance
-* Vehicle speed profile
-* Hybrid deployment and recovery power
-* Battery state of charge over one lap
-* Estimated lap-time comparison between strategies
+## Strategies
 
-## Technologies
+| Strategy | Main idea | Where energy is deployed | Expected behaviour |
+| --- | --- | --- | --- |
+| **No Hybrid** | Hybrid system switched off | Nowhere (baseline) | Reference lap; every segment at base speed |
+| **Equal Deploy** | Split the budget evenly | Equal share on every straight | Simple and predictable; ignores which straight benefits most |
+| **Slow Corner Exit** | Accelerate hard out of slow sections | Straights following the slowest corners/braking | Favours short low-speed exits; strong where the car is slow |
+| **Longest Straight** | Spend where there is most room | The longest straights first | Concentrates energy on long straights; can overspend on fast entries |
+| **Simple Optimizer** | Greedy best-gain-per-MJ | Wherever the next MJ saves the most time | Balances length and exit speed; best overall lap time |
 
-* Python
-* NumPy
-* pandas
-* Matplotlib
+The four active strategies all draw from the same energy budget (starting SOC plus
+what can be recovered under braking). What differs is *where* they spend it.
+
+## Results
+
+<!-- SIMULATION_REPORT_START -->
+> Auto-generated by `python src/main.py`. Do not edit by hand.
+
+### Results Summary
+
+| Strategy | Lap Time [s] | Delta vs No Hybrid [s] | Delta [%] | Energy Deployed [MJ] | Energy Recovered [MJ] | Final SOC [MJ] |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| No Hybrid | 99.06 | 0.00 | 0.00 | 0.00 | 0.00 | 4.00 |
+| Equal Deploy | 97.99 | -1.06 | -1.07 | 4.51 | 0.51 | 0.00 |
+| Slow Corner Exit | 97.88 | -1.18 | -1.19 | 4.51 | 0.51 | 0.00 |
+| Longest Straight | 97.95 | -1.11 | -1.12 | 4.51 | 0.51 | 0.00 |
+| Simple Optimizer | 97.79 | -1.27 | -1.28 | 4.27 | 0.27 | 0.00 |
+
+### Lap-Time Improvement
+
+```text
+Lap Time Improvement vs No Hybrid
+
+Equal Deploy      █████████████████░░░  -1.06 s
+Slow Corner Exit  ███████████████████░  -1.18 s
+Longest Straight  ██████████████████░░  -1.11 s
+Simple Optimizer  ████████████████████  -1.27 s
+```
+
+### Energy Deployed
+
+```text
+Energy Deployed
+
+Equal Deploy      ████████████████████  4.51 MJ
+Slow Corner Exit  ████████████████████  4.51 MJ
+Longest Straight  ████████████████████  4.51 MJ
+Simple Optimizer  ███████████████████░  4.27 MJ
+```
+
+### Deployment Matrix by Segment
+
+| Segment | Type | Equal Deploy | Slow Corner Exit | Longest Straight | Simple Optimizer |
+| --- | --- | :---: | :---: | :---: | :---: |
+| Start-Finish Straight | Straight | Medium | Low | Medium | Off |
+| Turn 1 Braking | Brake | Harvest | Harvest | Harvest | Harvest |
+| Slow Corner 1 | Corner | Off | Off | Off | Off |
+| Back Straight | Straight | Medium | High | Medium | High |
+| Medium Corner | Corner | Off | Off | Off | Off |
+| Long Straight | Straight | Medium | Medium | Medium | High |
+| Heavy Braking | Brake | Harvest | Harvest | Harvest | Harvest |
+| Hairpin | Corner | Off | Off | Off | Off |
+| Kink Straight | Straight | High | High | Medium | High |
+| Fast Sweeper | Corner | Off | Off | Off | Off |
+| Final Straight | Straight | Medium | Medium | Medium | Off |
+
+### Battery State of Charge
+
+| Strategy | Start SOC [MJ] | Min SOC [MJ] | Final SOC [MJ] | SOC Used [MJ] |
+| --- | ---: | ---: | ---: | ---: |
+| No Hybrid | 4.00 | 4.00 | 4.00 | 0.00 |
+| Equal Deploy | 4.00 | 0.00 | 0.00 | 4.00 |
+| Slow Corner Exit | 4.00 | 0.00 | 0.00 | 4.00 |
+| Longest Straight | 4.00 | 0.00 | 0.00 | 4.00 |
+| Simple Optimizer | 4.00 | 0.00 | 0.00 | 4.00 |
+<!-- SIMULATION_REPORT_END -->
+
+## Model and Assumptions
+
+The model is intentionally simple and transparent. All constants live in
+[`src/config.py`](src/config.py).
+
+| Parameter | Value |
+| --- | ---: |
+| Battery maximum usable energy | 4.0 MJ |
+| Starting state of charge | 4.0 MJ |
+| Maximum deployment power | 120 kW |
+| Maximum harvest power | 80 kW |
+| Deployment efficiency | 0.92 |
+| Harvest efficiency | 0.70 |
+
+Key modelling assumptions:
+
+* The track is a predefined list of segments, each with a length, type
+  (`straight` / `corner` / `brake`) and base speed.
+* Energy is only deployed on straights and only recovered in braking zones.
+* Lap-time gain from deployment is a concave (diminishing-returns) function of the
+  useful energy, scaled by straight length and by how slow the preceding section
+  is — a straight leaving a slow corner is worth more per MJ.
+* The battery starts full, so early braking can only recover energy once
+  deployment has made room. The simple optimizer does not model this timing,
+  which is a deliberate limitation of a *simple* greedy approach.
+* The simulation is fully deterministic and reproducible.
+
+## Running It
+
+```bash
+pip install -r requirements.txt
+python src/main.py
+```
+
+This loads the track, runs every strategy, prints a summary table to the terminal
+and rewrites the **Results** section above between the report markers. No images,
+HTML files, dashboards or downloads are produced.
+
+## Project Structure
+
+```
+Hybrid-Energy-Deployment-Strategy/
+├── README.md
+├── requirements.txt
+├── data/
+│   └── track_segments.csv     # synthetic track (a default is used if missing)
+└── src/
+    ├── main.py                # entry point: run everything, update the README
+    ├── config.py              # all constants and tuning parameters
+    ├── track.py               # load / generate and validate the track
+    ├── strategies.py          # the five deployment strategies
+    ├── simulation.py          # single-lap physics
+    ├── metrics.py             # per-strategy summary metrics
+    └── readme_report.py       # render the Markdown results section
+```
 
 ## Next Development Steps
 
-* Add multiple-lap simulation
-* Add different deployment strategies
-* Add energy-per-lap constraints
-* Include speed-dependent deployment efficiency
-* Add a simple optimization routine
-* Extend the model toward Simulink or HiL-compatible logic
+* Add a multi-lap simulation with a per-lap energy budget.
+* Make the greedy optimizer aware of the harvest timing along the lap.
+* Add speed-dependent deployment efficiency.
+* Introduce a simple qualifying vs race trade-off.
 
 ## Disclaimer
 
-This project is a simplified engineering portfolio demo. It does not represent proprietary motorsport data, real Formula 1 power unit behavior or confidential vehicle information.
+This project is a simplified engineering portfolio demo. It does **not** use real
+Formula 1 data, does **not** represent a validated vehicle model, and does **not**
+contain any confidential or proprietary information. All numbers are illustrative
+and produced by the conceptual model in this repository.
